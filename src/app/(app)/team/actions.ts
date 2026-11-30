@@ -70,6 +70,13 @@ export async function saveAvailability(input: AvailabilityFormValues): Promise<A
       }
     });
   } catch (err: unknown) {
+    // P2025 here means the UPDATE matched no row, which under RLS means the
+    // policy refused it rather than that the person vanished. Prisma's own
+    // wording ("No record was found for an update") sent a contractor hunting
+    // for a missing database record; say what it actually is.
+    if ((err as { code?: string }).code === "P2025") {
+      return { ok: false, error: "You don't have permission to change those hours." };
+    }
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Couldn't save those hours.",
