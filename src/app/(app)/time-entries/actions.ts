@@ -1,5 +1,6 @@
 "use server";
 
+import { clientScope, isRestricted } from "@/lib/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requireOrgContext } from "@/lib/auth";
 import { withRLS, type TxClient } from "@/lib/db/rls";
@@ -39,6 +40,7 @@ export async function createTimeEntry(
 
   try {
     await withRLS(authUserId, async (tx) => {
+      await assertAssignedClient(tx, data.clientId, appUser);
       const serviceType = await tx.serviceType.findUniqueOrThrow({
         where: { id: data.serviceTypeId },
       });
@@ -106,6 +108,7 @@ export async function updateTimeEntry(id: string, input: TimeEntryFormValues): P
   try {
     await withRLS(authUserId, async (tx) => {
       await assertOwnEntry(tx, id, appUser);
+      await assertAssignedClient(tx, data.clientId, appUser);
       const serviceType = await tx.serviceType.findUniqueOrThrow({
         where: { id: data.serviceTypeId },
       });
@@ -191,7 +194,7 @@ async function assertOwnEntry(
   id: string,
   appUser: { id: string; role: string },
 ): Promise<void> {
-  if (appUser.role !== "contractor") return;
+  if (!isRestricted(appUser)) return;
   const entry = await tx.timeEntry.findUnique({
     where: { id },
     select: { performedByUserId: true, loggedByUserId: true },
@@ -201,12 +204,32 @@ async function assertOwnEntry(
   }
 }
 
+/**
+ * Refuses a client this person has not been assigned.
+ *
+ * The form only offers assigned clients, but a form is a courtesy and a
+ * server action is an endpoint: the id arrives from the browser and has to be
+ * checked where it is used, not where it was chosen.
+ */
+async function assertAssignedClient(
+  tx: TxClient,
+  clientId: string,
+  appUser: { id: string; role: string },
+): Promise<void> {
+  if (!isRestricted(appUser)) return;
+  const client = await tx.client.findFirst({
+    where: { id: clientId, ...clientScope(appUser) },
+    select: { id: true },
+  });
+  if (!client) throw new NotYoursError();
+}
+
 function errorMessage(err: unknown): string {
   if (err instanceof AlreadyInvoicedError) {
     return "This entry has already been invoiced — ask an admin to void the invoice first.";
   }
   if (err instanceof NotYoursError) {
-    return "That entry belongs to someone else.";
+    return "That belongs to someone else, or to a client you're not assigned to.";
   }
   if (err instanceof Error) {
     if (err.message.includes("Record to update not found") || err.message.includes("No record")) {

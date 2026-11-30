@@ -1,3 +1,4 @@
+import { invoiceScope } from "@/lib/auth/scope";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireOrgContext } from "@/lib/auth";
@@ -42,10 +43,8 @@ export default async function InvoicesPage({
   const { data: invoices } = await requireOrgContext((tx, appUser) =>
     tx.invoice.findMany({
       where: {
-        // A contractor sees the invoices their own work was billed on.
-        ...(appUser.role === "contractor"
-          ? { timeEntries: { some: { performedByUserId: appUser.id } } }
-          : {}),
+        // Only the invoices their own work was billed on.
+        ...invoiceScope(appUser),
         ...(outstanding
           ? {
               // Not Draft: a draft is not owed yet, it is not even an invoice.

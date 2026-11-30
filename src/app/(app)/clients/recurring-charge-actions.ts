@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdminContext, requireOrgContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
 import {
   recurringChargeFormSchema,
@@ -17,6 +17,11 @@ function toDateOnly(value: string | null): Date | null {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
+/**
+ * A recurring charge is the business's money, not a record of anyone's
+ * work, so only an admin may touch one. The pages that show them are
+ * admin-only too -- this is the half that an URL cannot get round.
+ */
 export async function createRecurringCharge(
   clientId: string,
   input: RecurringChargeFormValues,
@@ -27,7 +32,7 @@ export async function createRecurringCharge(
   }
   const data = parsed.data;
 
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   try {
     await withRLS(authUserId, async (tx) => {
@@ -97,7 +102,7 @@ export async function updateRecurringCharge(
   }
   const data = parsed.data;
 
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   try {
     // Editing a template never rewrites history: past invoices carry their own
@@ -150,7 +155,7 @@ export async function deleteRecurringCharge(
   id: string,
   clientId: string,
 ): Promise<ActionResult> {
-  const { authUserId } = await requireOrgContext();
+  const { authUserId } = await requireAdminContext();
 
   try {
     await withRLS(authUserId, (tx) => tx.recurringCharge.delete({ where: { id } }));

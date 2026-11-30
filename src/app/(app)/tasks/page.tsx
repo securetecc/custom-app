@@ -1,3 +1,4 @@
+import { isRestricted, taskScope } from "@/lib/auth/scope";
 import { Plus } from "lucide-react";
 import { requireOrgContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
@@ -9,9 +10,14 @@ import { Button } from "@/components/ui/button";
 /**
  * The delegation board.
  *
- * Everyone reads everything — shared awareness is the point, and the split
- * that matters (only the delegator creates and assigns) is enforced by RLS in
+ * Admins read everything — shared awareness is the point among the people
+ * running the business, and the split that matters (only the delegator
+ * creates and assigns) is enforced by RLS in
  * supabase/migrations/0007_tasks.sql, not just by hiding buttons here.
+ *
+ * Everyone else sees only the work assigned to them. An outside pair of hands
+ * has no reason to read the whole company's workload, and the board named
+ * clients and colleagues they are not working with.
  */
 export default async function TasksPage() {
   const { appUser, authUserId } = await requireOrgContext();
@@ -19,6 +25,7 @@ export default async function TasksPage() {
   const [tasks, staff] = await withRLS(authUserId, (tx) =>
     Promise.all([
       tx.task.findMany({
+        where: taskScope(appUser),
         orderBy: [
           // Undated work sinks below anything with a deadline, and the most
           // urgent of the undated rises within it.
@@ -32,11 +39,15 @@ export default async function TasksPage() {
           createdByUser: { select: { name: true } },
         },
       }),
-      tx.user.findMany({
-        where: { usesPlatform: true },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
+      // Only an admin assigns work, so only an admin needs the list of who
+      // could receive it.
+      isRestricted(appUser)
+        ? Promise.resolve([{ id: appUser.id, name: appUser.name }])
+        : tx.user.findMany({
+            where: { usesPlatform: true },
+            select: { id: true, name: true },
+            orderBy: { name: "asc" },
+          }),
     ]),
   );
 

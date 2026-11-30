@@ -1,3 +1,4 @@
+import { clientScope } from "@/lib/auth/scope";
 import { notFound } from "next/navigation";
 import { requireOrgContext } from "@/lib/auth";
 import { ClientForm } from "@/components/app/client-form";
@@ -26,9 +27,7 @@ export default async function EditClientPage({
       tx.client.findFirst({
         where: {
           id,
-          ...(appUser.role === "contractor"
-            ? { timeEntries: { some: { performedByUserId: appUser.id } } }
-            : {}),
+          ...clientScope(appUser),
         },
         include: {
           // Ordered in code, not SQL: the ranking is by what the service IS

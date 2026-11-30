@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdmin, requireOrgContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
 import { Button } from "@/components/ui/button";
 import { CompensationSettings } from "@/components/app/compensation-settings";
@@ -12,6 +12,11 @@ import { CompensationSettings } from "@/components/app/compensation-settings";
  * itself is visible to everyone, which is the point of it.
  */
 export default async function CompensationSettingsPage() {
+  // Only the index of Settings was admin-only; the pages beneath it were
+  // reachable by typing the URL. This one is about the business rather
+  // than about yourself, so it is an admin's.
+  await requireAdmin();
+
   const { appUser, authUserId } = await requireOrgContext();
   if (appUser.role !== "admin") redirect("/dashboard?error=admin-only");
 

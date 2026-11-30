@@ -1,3 +1,4 @@
+import { invoiceScope } from "@/lib/auth/scope";
 import { NextResponse } from "next/server";
 import { requireOrgContext } from "@/lib/auth";
 import {
@@ -28,9 +29,7 @@ export async function GET(
       // control, and an id is guessable in a way a page is not.
       where: {
         id,
-        ...(me.role === "contractor"
-          ? { timeEntries: { some: { performedByUserId: me.id } } }
-          : {}),
+        ...invoiceScope(me),
       },
       select: { pdfUrl: true, invoiceNumber: true, client: { select: { name: true } } },
     }),

@@ -1,5 +1,5 @@
 import { CalendarDays } from "lucide-react";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdmin, requireOrgContext } from "@/lib/auth";
 import { pacificDayStart, PACIFIC_TZ } from "@/lib/cron/pacific";
 import { CALENDAR_SCOPE, listUpcomingEvents } from "@/lib/google/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +16,10 @@ export default async function CalendarPage({
 }: {
   searchParams: Promise<{ days?: string }>;
 }) {
+  // Admin-only in the navigation; the guard belongs here too, where a
+  // typed URL also arrives.
+  await requireAdmin();
+
   await requireOrgContext();
   const { days } = await searchParams;
   const span = Math.min(30, Math.max(1, Number(days) || 7));

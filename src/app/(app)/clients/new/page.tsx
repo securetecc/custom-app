@@ -1,6 +1,10 @@
+import { requireAdmin } from "@/lib/auth";
 import { ClientForm } from "@/components/app/client-form";
 
-export default function NewClientPage() {
+export default async function NewClientPage() {
+  // Taking on a client is an admin's decision.
+  await requireAdmin();
+
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>

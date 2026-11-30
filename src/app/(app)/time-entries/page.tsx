@@ -1,3 +1,4 @@
+import { canSeeCharges, clientScope, isRestricted, timeEntryScope } from "@/lib/auth/scope";
 import Link from "next/link";
 import { requireOrgContext } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -44,14 +45,16 @@ export default async function TimeEntriesPage({
   const dateRange = resolveDateRange(range, start, end);
 
   const {
+    appUser,
     data: [entries, clients, serviceTypes, staff, projects],
   } = await requireOrgContext((tx, appUser) =>
     Promise.all([
       tx.timeEntry.findMany({
         where: {
-          // A contractor's own hours, whoever the filter asks for.
-          ...(appUser.role === "contractor"
-            ? { performedByUserId: appUser.id }
+          // Their own hours, whoever the filter asks for. The filter is a
+          // convenience for an admin, never a way round the scope.
+          ...(isRestricted(appUser)
+            ? timeEntryScope(appUser)
             : performedBy !== "all"
               ? { performedByUserId: performedBy }
               : {}),
@@ -68,7 +71,12 @@ export default async function TimeEntriesPage({
           performedByUser: { select: { id: true, name: true } },
         },
       }),
-      tx.client.findMany({ where: { activeStatus: true }, orderBy: { name: "asc" } }),
+      // The picker offers only what they may work on, so a client they
+      // cannot see is not one they can log against either.
+      tx.client.findMany({
+        where: { activeStatus: true, ...clientScope(appUser) },
+        orderBy: { name: "asc" },
+      }),
       tx.serviceType.findMany({ orderBy: { code: "asc" } }),
       tx.user.findMany({
         where: { usesPlatform: true },
@@ -108,7 +116,7 @@ export default async function TimeEntriesPage({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <TimeEntriesTabs />
+        <TimeEntriesTabs showCharges={canSeeCharges(appUser)} />
         {/* Four actions do not fit across a phone -- as a single flex row the
             last one, Log time, ran off the edge of the screen. A 2x2 grid at
             full width instead: grid items stretch, so each is a large tap

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdmin, requireOrgContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,11 @@ import { formatCurrency, formatDate } from "@/lib/format";
  * see supabase/migrations/0009_payments_and_expenses.sql.
  */
 export default async function ExpensesPage() {
+  // Only the index of Settings was admin-only; the pages beneath it were
+  // reachable by typing the URL. This one is about the business rather
+  // than about yourself, so it is an admin's.
+  await requireAdmin();
+
   const { appUser, authUserId } = await requireOrgContext();
   if (appUser.role !== "admin") redirect("/dashboard?error=admin-only");
 

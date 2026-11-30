@@ -379,6 +379,7 @@ model User {
   delegatedTasks             Task[]                  @relation("TaskCreator")
   loggedReimbursableExpenses ReimbursableExpense[]
   assignedTickets            Ticket[]                @relation("AssignedToUser")
+  clientAssignments          ClientAssignment[]
 
   @@unique([organizationId, email])
   @@index([organizationId])
@@ -453,6 +454,7 @@ model Client {
   invoices             Invoice[]
   retainerPeriods      InvoiceRetainerPeriod[]
   businessExpenses     BusinessExpense[]
+  assignments          ClientAssignment[]
 
   @@unique([organizationId, shortName])
   @@unique([organizationId, reference])
@@ -1056,6 +1058,29 @@ model BusinessExpense {
 /// 5.00%, not 6.25%. scripts/bonus-check.mts asserts that boundary directly.
 /// The rate applies to the WHOLE qualifying base, not to the portion above
 /// the threshold.
+/// Which clients a non-admin may work on.
+///
+/// Before this, a contractor's reach was inferred from history -- they saw a
+/// client once they had logged time against it, which means a new person
+/// starts with nothing and cannot log the first hour, and nobody can decide
+/// in advance who works for whom. An admin now grants a client explicitly,
+/// and the grant is what every list is filtered by.
+///
+/// Admins are deliberately absent from this table. They see everything, and
+/// rows for them would be a second place to get that wrong.
+model ClientAssignment {
+  id        String   @id @default(uuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([clientId, userId])
+  @@index([userId])
+  @@map("client_assignments")
+}
+
 model BonusBand {
   id             String       @id @default(uuid())
   organizationId String

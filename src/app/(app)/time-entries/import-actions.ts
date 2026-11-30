@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdminContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
 import { parseCsv } from "@/lib/csv";
 import { mapCsvColumns, type CsvFieldMapping } from "@/lib/ai/csv-mapping";
@@ -49,7 +49,7 @@ export async function previewTimeEntryImport(formData: FormData): Promise<Previe
     return { ok: false, error: `Import at most ${MAX_ROWS} rows at a time.` };
   }
 
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   // parseCsv lowercases header keys, so the mapping works against those.
   const headers = Object.keys(records[0]);
@@ -173,7 +173,7 @@ export async function commitTimeEntryImport(rows: ResolvedImportRow[]): Promise<
     validRows.push(parsed.data);
   }
 
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   try {
     await withRLS(authUserId, async (tx) => {

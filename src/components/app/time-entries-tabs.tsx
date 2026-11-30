@@ -22,15 +22,19 @@ const TABS = [
  * the tab strip said "Time entries" while the dropdown said "Reimbursable
  * expenses" -- and buried a whole category of billable work inside a filter.
  */
-export function TimeEntriesTabs() {
+export function TimeEntriesTabs({ showCharges = true }: { showCharges?: boolean }) {
   const pathname = usePathname();
+  // Recurring and reimbursable charges are the business's money rather than a
+  // record of anyone's work, so a scoped account never sees the tabs. The
+  // pages refuse them as well -- a hidden link is not access control.
+  const tabs = showCharges ? TABS : TABS.filter((tab) => tab.href === "/time-entries");
 
   return (
     // Scrolls sideways rather than overflowing: three labels this long are
     // wider than a phone, and the alternative -- abbreviating them -- costs
     // the one thing a tab label is for.
     <div className="flex max-w-full items-center gap-[3px] overflow-x-auto rounded-lg bg-muted p-[3px] sm:inline-flex sm:w-fit">
-      {TABS.map((tab) => {
+      {tabs.map((tab) => {
         const active = pathname === tab.href;
         return (
           <Link

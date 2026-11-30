@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { requireOrgContext } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,9 @@ export default async function ReimbursableChargesPage({
 }: {
   searchParams: Promise<{ client?: string; range?: string; start?: string; end?: string }>;
 }) {
+  // Charges belong to running the business, not to doing the work.
+  await requireAdmin();
+
   const params = await searchParams;
   const clientId = params.client ?? "all";
   const range: DateRangePreset = isDateRangePreset(params.range) ? params.range : "all";

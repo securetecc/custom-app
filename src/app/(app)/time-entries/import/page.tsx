@@ -1,8 +1,13 @@
+import { requireAdmin } from "@/lib/auth";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TimeEntryCsvImport } from "@/components/app/time-entry-csv-import";
 
-export default function TimeEntryImportPage() {
+export default async function TimeEntryImportPage() {
+  // The importer names any client by short name, and its actions are
+  // admin-only -- the page should not offer what it cannot do.
+  await requireAdmin();
+
   return (
     <div className="space-y-6">
       <div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdmin, requireOrgContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
 import { PACIFIC_TZ, pacificDayStart } from "@/lib/cron/pacific";
 import { loadCompensationReport } from "@/lib/reports/compensation";
@@ -25,6 +25,10 @@ export default async function CompensationReportPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
+  // This is what BBZ Studio is paid. /reports is admin-only in the
+  // navigation, but a sub-page is reachable by typing its URL.
+  await requireAdmin();
+
   const { month: requested } = await searchParams;
   const { authUserId } = await requireOrgContext();
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdmin, requireOrgContext } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import {
   EmailDomainChecklist,
@@ -9,9 +9,14 @@ import {
 } from "@/components/app/organization-form";
 
 export default async function OrganizationSettingsPage() {
+  // Only the index of Settings was admin-only; the pages beneath it were
+  // reachable by typing the URL. This one is about the business rather
+  // than about yourself, so it is an admin's.
+  await requireAdmin();
+
   const {
     appUser,
-    data: [organization, staff],
+    data: [organization, staff, clients],
   } = await requireOrgContext(async (tx, user) => [
     await tx.organization.findUniqueOrThrow({ where: { id: user.organizationId } }),
     await tx.user.findMany({
@@ -25,7 +30,15 @@ export default async function OrganizationSettingsPage() {
         notifyTaskAssigned: true,
         notifyTaskForReview: true,
         notifyTaskCompleted: true,
+        clientAssignments: { select: { clientId: true } },
       },
+      orderBy: { name: "asc" },
+    }),
+    // Every client an admin could hand out, active ones only: assigning work
+    // on a closed account is not a thing anyone means to do.
+    await tx.client.findMany({
+      where: { activeStatus: true },
+      select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
   ]);
@@ -70,7 +83,14 @@ export default async function OrganizationSettingsPage() {
         notificationFromEmail={organization.notificationFromEmail ?? organization.supportEmail}
       />
 
-      <StaffSection staff={staff} currentUserId={appUser.id} />
+      <StaffSection
+        staff={staff.map((u) => ({
+          ...u,
+          assignedClientIds: u.clientAssignments.map((a) => a.clientId),
+        }))}
+        clients={clients}
+        currentUserId={appUser.id}
+      />
 
       <div>
         <Button variant="ghost" render={<Link href="/settings" />}>

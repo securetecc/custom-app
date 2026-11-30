@@ -271,3 +271,54 @@ export async function updateNotificationPreference(
   revalidatePath("/settings/organization");
   return { ok: true };
 }
+
+/**
+ * Which clients a person may work on.
+ *
+ * Replaces the whole set rather than adding and removing one at a time: the
+ * dialog shows every client with a tick, so what it sends IS the answer, and
+ * a diff would only be a second way to describe the same thing.
+ *
+ * Admins are never listed here. They see everything, and a row for an admin
+ * would be a quiet second opinion about that.
+ */
+export async function setClientAssignments(
+  userId: string,
+  clientIds: string[],
+): Promise<ActionResult> {
+  const { authUserId, appUser } = await requireAdminContext();
+
+  const target = await prisma.user.findFirst({
+    where: { id: userId, organizationId: appUser.organizationId },
+    select: { role: true },
+  });
+  if (!target) return { ok: false, error: "That person isn't in your organization." };
+  if (target.role === "admin") {
+    return { ok: false, error: "Admins already see every client." };
+  }
+
+  try {
+    await withRLS(authUserId, async (tx) => {
+      // Only clients of this organization, so an id from the browser cannot
+      // reach across tenants even with RLS already in the way.
+      const valid = await tx.client.findMany({
+        where: { id: { in: clientIds } },
+        select: { id: true },
+      });
+      await tx.clientAssignment.deleteMany({ where: { userId } });
+      if (valid.length > 0) {
+        await tx.clientAssignment.createMany({
+          data: valid.map((c) => ({ clientId: c.id, userId })),
+          skipDuplicates: true,
+        });
+      }
+    });
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : "Something went wrong." };
+  }
+
+  revalidatePath("/settings/organization");
+  revalidatePath("/clients");
+  revalidatePath("/time-entries");
+  return { ok: true };
+}

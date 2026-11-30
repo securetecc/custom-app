@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { Suspense } from "react";
 import { requireOrgContext } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,9 @@ export default async function RecurringChargesPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
+  // Charges belong to running the business, not to doing the work.
+  await requireAdmin();
+
   const search = ((await searchParams).q ?? "").trim();
   const {
     data: [charges, clients, pricingRows],

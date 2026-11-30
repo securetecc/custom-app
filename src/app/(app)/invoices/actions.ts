@@ -246,7 +246,8 @@ export async function loadBillingCandidates(
   const periodStart = parseIsoDate(parsed.data.periodStart);
   const periodEnd = parseIsoDate(parsed.data.periodEnd);
 
-  const { authUserId } = await requireOrgContext();
+  // Invoicing is an admin's job: this reaches any client by id.
+  const { authUserId } = await requireAdminContext();
 
   try {
     const result = await withRLS(authUserId, async (tx) => {
@@ -383,7 +384,7 @@ export async function generateInvoice(
     return { ok: false, error: "Select at least one item to invoice." };
   }
 
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   let pdfInput: { invoiceId: string; data: InvoicePdfData } | null = null;
   let invoiceNumber = "";
@@ -712,7 +713,7 @@ export async function regenerateInvoicePdf(
    */
   options: { archiveToDrive?: boolean } = {},
 ): Promise<ActionResult> {
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   try {
     const data = await withRLS(authUserId, async (tx) => {

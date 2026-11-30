@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdmin, requireOrgContext } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -15,6 +15,11 @@ import { DeleteServiceTypeButton } from "@/components/app/delete-service-type-bu
 import { Plus, Pencil } from "lucide-react";
 
 export default async function ServiceTypesPage() {
+  // Only the index of Settings was admin-only; the pages beneath it were
+  // reachable by typing the URL. This one is about the business rather
+  // than about yourself, so it is an admin's.
+  await requireAdmin();
+
   const { appUser, data: serviceTypes } = await requireOrgContext((tx) =>
     tx.serviceType.findMany({ orderBy: { code: "asc" } }),
   );

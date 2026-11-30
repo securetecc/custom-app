@@ -16,6 +16,7 @@ import {
   setEmailDomainVerified,
   updateOrganization,
   updateStaffRole,
+  setClientAssignments,
   updateNotificationPreference,
   type NotificationPreference,
 } from "@/app/(app)/settings/organization/actions";
@@ -371,6 +372,7 @@ export function EmailDomainChecklist({
 
 export function StaffSection({
   staff,
+  clients,
   currentUserId,
 }: {
   staff: {
@@ -382,7 +384,9 @@ export function StaffSection({
     notifyTaskAssigned: boolean;
     notifyTaskForReview: boolean;
     notifyTaskCompleted: boolean;
+    assignedClientIds: string[];
   }[];
+  clients: { id: string; name: string }[];
   currentUserId: string;
 }) {
   return (
@@ -391,8 +395,8 @@ export function StaffSection({
         <div>
           <h2 className="font-medium">Staff</h2>
           <p className="text-sm text-muted-foreground">
-            Admins manage settings and invoices; technicians do day-to-day work; contractors see
-            only their own time, tasks and the clients they have worked on.
+            Admins see everything. Everyone else sees only their own time and tasks, and only
+            the clients assigned to them below.
           </p>
         </div>
         <NewStaffDialog />
@@ -439,6 +443,16 @@ export function StaffSection({
                 initial={user.receivesTicketEmails}
               />
               <StaffRoleSelect userId={user.id} role={user.role} />
+              {/* An admin already sees every client, so there is nothing to
+                  grant them and no control to show. */}
+              {user.role !== "admin" && (
+                <ClientAssignmentDialog
+                  userId={user.id}
+                  name={user.name}
+                  clients={clients}
+                  assigned={user.assignedClientIds}
+                />
+              )}
             </div>
           </div>
         ))}
@@ -522,6 +536,107 @@ function StaffRoleSelect({ userId, role }: { userId: string; role: string }) {
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/**
+ * Which clients one person may work on.
+ *
+ * Every client with a tick rather than a search-and-add list: the question an
+ * admin is answering is "what does this person cover", which is read off a
+ * full list far more easily than off the subset already chosen. The whole set
+ * is sent on save, so what the dialog shows is what the person gets.
+ */
+function ClientAssignmentDialog({
+  userId,
+  name,
+  clients,
+  assigned,
+}: {
+  userId: string;
+  name: string;
+  clients: { id: string; name: string }[];
+  assigned: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<string[]>(assigned);
+  const [saving, setSaving] = useState(false);
+
+  // Reopening after a cancel should show what is actually assigned, not what
+  // was half-ticked last time.
+  function openChanged(next: boolean) {
+    if (next) setChosen(assigned);
+    setOpen(next);
+  }
+
+  async function save() {
+    setSaving(true);
+    const result = await setClientAssignments(userId, chosen);
+    setSaving(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(
+      chosen.length === 0
+        ? `${name} has no clients assigned`
+        : `${name} now covers ${chosen.length} ${chosen.length === 1 ? "client" : "clients"}`,
+    );
+    setOpen(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={openChanged}>
+      <DialogTrigger
+        render={
+          <Button variant="outline" size="sm">
+            {assigned.length === 0
+              ? "No clients"
+              : `${assigned.length} ${assigned.length === 1 ? "client" : "clients"}`}
+          </Button>
+        }
+      />
+      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Clients for {name}</DialogTitle>
+          <DialogDescription>
+            They can log time and see invoices only for the clients ticked here — and only their
+            own work within them.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="divide-y">
+          {clients.map((client) => (
+            <label
+              key={client.id}
+              className="flex cursor-pointer items-center gap-3 py-2 text-sm"
+            >
+              <Checkbox
+                checked={chosen.includes(client.id)}
+                onCheckedChange={(v) =>
+                  setChosen((prev) =>
+                    v === true ? [...prev, client.id] : prev.filter((id) => id !== client.id),
+                  )
+                }
+              />
+              {client.name}
+            </label>
+          ))}
+          {clients.length === 0 && (
+            <p className="py-3 text-sm text-muted-foreground">No active clients to assign.</p>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

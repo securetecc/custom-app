@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdminContext, requireOrgContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
 import {
   reimbursableExpenseFormSchema,
@@ -10,6 +10,11 @@ import {
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
+/**
+ * A reimbursable expense is the business's money, not a record of anyone's
+ * work, so only an admin may touch one. The pages that show them are
+ * admin-only too -- this is the half that an URL cannot get round.
+ */
 export async function createReimbursableExpense(
   input: ReimbursableExpenseFormValues,
 ): Promise<ActionResult> {
@@ -19,7 +24,7 @@ export async function createReimbursableExpense(
   }
   const data = parsed.data;
 
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   try {
     await withRLS(authUserId, (tx) =>
@@ -52,7 +57,7 @@ export async function updateReimbursableExpense(
   }
   const data = parsed.data;
 
-  const { authUserId } = await requireOrgContext();
+  const { authUserId } = await requireAdminContext();
 
   try {
     // RLS ("reimbursable_expenses: staff can update unbilled, admin can update
@@ -78,7 +83,7 @@ export async function updateReimbursableExpense(
 }
 
 export async function deleteReimbursableExpense(id: string): Promise<ActionResult> {
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   try {
     await withRLS(authUserId, async (tx) => {

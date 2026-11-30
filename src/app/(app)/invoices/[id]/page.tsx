@@ -1,3 +1,4 @@
+import { invoiceScope } from "@/lib/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOrgContext } from "@/lib/auth";
@@ -38,9 +39,7 @@ export default async function InvoiceDetailPage({
     tx.invoice.findFirst({
       where: {
         id,
-        ...(me.role === "contractor"
-          ? { timeEntries: { some: { performedByUserId: me.id } } }
-          : {}),
+        ...invoiceScope(me),
       },
       include: {
         client: true,
