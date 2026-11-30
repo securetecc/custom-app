@@ -53,12 +53,33 @@ const STATUS_COLORS: Record<string, string> = {
   Closed: "rgba(255,255,255,0.62)",
 };
 
+/**
+ * A link that keeps the colour it was given.
+ *
+ * Two things fight this in a mail client. Several of them restyle an anchor
+ * with their own link blue, which on a navy card is close to unreadable; and
+ * an address or phone number left as plain TEXT gets auto-linked by the
+ * client, which then paints its own blue over it. The nested span answers the
+ * first -- clients that override the anchor leave the span alone -- and
+ * marking the text up as a link at all answers the second, because nothing
+ * auto-links what is already a link.
+ */
+function link(href: string, text: string, color: string, underline = true): string {
+  const decoration = underline ? "underline" : "none";
+  return `<a href="${escapeHtml(href)}" style="color:${color};text-decoration:${decoration};"><span style="color:${color};text-decoration:${decoration};">${escapeHtml(text)}</span></a>`;
+}
+
 /** The teal-bordered callout: a small uppercase label over a large value. */
 function panel(label: string, value: string, valueColor = TEXT): string {
+  return panelHtml(label, escapeHtml(value), valueColor);
+}
+
+/** The same callout, for a value that is already marked up -- a link, say. */
+function panelHtml(label: string, valueHtml: string, valueColor = TEXT): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;">
     <tr><td style="background:${PANEL};border-left:4px solid #06E1DC;border-radius:8px;padding:18px 20px;">
       <div style="font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#06E1DC;margin-bottom:6px;">${escapeHtml(label)}</div>
-      <div style="font-size:22px;font-weight:700;color:${valueColor};">${escapeHtml(value)}</div>
+      <div style="font-size:22px;font-weight:700;color:${valueColor};">${valueHtml}</div>
     </td></tr>
   </table>`;
 }
@@ -84,8 +105,13 @@ function shell(branding: Branding, bodyHtml: string, portalUrl?: string): string
     ? `<img src="${escapeHtml(branding.logoUrl)}" alt="${escapeHtml(branding.organizationName)}" width="240" style="display:block;margin:0 auto;max-width:240px;height:auto;" />`
     : `<div style="font-size:22px;font-weight:700;color:${TEXT};text-align:center;">${escapeHtml(branding.organizationName)}</div>`;
 
-  const portalLink = portalUrl
-    ? ` · <a href="${escapeHtml(portalUrl)}" style="color:${MUTED};text-decoration:underline;">Support Portal</a>`
+  const portalLink = portalUrl ? ` · ${link(portalUrl, "Support Portal", "#06E1DC")}` : "";
+
+  // Teal rather than the muted white the footer used: a phone number the
+  // client has auto-linked comes out in its own blue, and a muted link is
+  // hard to read on the navy even when it survives.
+  const phoneLink = branding.phone
+    ? ` · ${link(`tel:${branding.phone.replace(/[^\d+]/g, "")}`, branding.phone, "#06E1DC", false)}`
     : "";
 
   // The PAGE is light; the card stays dark. The outer #050F1D filled the whole
@@ -106,7 +132,7 @@ function shell(branding: Branding, bodyHtml: string, portalUrl?: string): string
           <tr><td style="padding:28px 26px;font-size:15px;line-height:1.6;color:${TEXT};">${bodyHtml}</td></tr>
           <tr>
             <td style="padding:18px 24px;border-top:2px solid #06E1DC;font-size:13px;color:${MUTED};text-align:center;">
-              <span style="color:#06E1DC;font-weight:700;">${escapeHtml(branding.organizationName)}</span>${portalLink}${branding.phone ? ` · ${escapeHtml(branding.phone)}` : ""}
+              <span style="color:#06E1DC;font-weight:700;">${escapeHtml(branding.organizationName)}</span>${portalLink}${phoneLink}
             </td>
           </tr>
         </table>
@@ -119,7 +145,7 @@ function shell(branding: Branding, bodyHtml: string, portalUrl?: string): string
 function button(href: string, label: string, color: string): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 6px;">
     <tr><td align="center">
-      <a href="${escapeHtml(href)}" style="display:inline-block;background:${escapeHtml(color)};color:#071E37;text-decoration:none;font-weight:700;font-size:15px;padding:15px 34px;border-radius:8px;">${escapeHtml(label)}</a>
+      <a href="${escapeHtml(href)}" style="display:inline-block;background:${escapeHtml(color)};color:#071E37;text-decoration:none;font-weight:700;font-size:15px;padding:15px 34px;border-radius:8px;"><span style="color:#071E37;text-decoration:none;">${escapeHtml(label)}</span></a>
     </td></tr>
   </table>`;
 }
@@ -512,10 +538,10 @@ export function staffInviteEmail(
       branding,
       `<h1 style="margin:0 0 12px;font-size:20px;">Your account is ready</h1>
        <p style="margin:0 0 4px;">An account has been created for you on the ${escapeHtml(branding.organizationName)} platform, where the team runs tickets, time and invoicing. You have ${escapeHtml(invite.roleLabel)} access.</p>
-       ${panel("Sign in with", invite.email)}
+       ${panelHtml("Sign in with", link(`mailto:${invite.email}`, invite.email, TEXT, false))}
        <p style="margin:0 0 4px;">Set a password to finish. The link below can be used once and expires in 24 hours.</p>
        ${button(setPasswordUrl, "Set your password", branding.accentColor)}
-       <p style="margin:18px 0 4px;font-size:13px;color:#8FA3B5;">After that, sign in any time at <a href="${escapeHtml(signInUrl)}" style="color:#06E1DC;">${escapeHtml(signInUrl.replace(/^https?:\/\//, ""))}</a>.</p>
+       <p style="margin:18px 0 4px;font-size:13px;color:#8FA3B5;">After that, sign in any time at ${link(signInUrl, signInUrl.replace(/^https?:\/\//, ""), "#06E1DC")}.</p>
        <p style="margin:12px 0 0;font-size:13px;color:#8FA3B5;">If the link has expired, choose <strong>Forgot your password?</strong> on the sign-in page. If you were not expecting this email, you can ignore it.</p>`,
     ),
   };
