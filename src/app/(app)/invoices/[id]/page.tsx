@@ -246,8 +246,11 @@ export default async function InvoiceDetailPage({
                 <TableHead>Description</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead className="text-right">Hours</TableHead>
-                <TableHead className="text-right">Rate</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
+                {/* A scoped account may see that their work was billed, and
+                    the hours it was billed for. What the client pays for an
+                    hour is the commercial relationship, not theirs. */}
+                {isAdmin && <TableHead className="text-right">Rate</TableHead>}
+                {isAdmin && <TableHead className="text-right">Amount</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -270,12 +273,16 @@ export default async function InvoiceDetailPage({
                     <TableCell className="max-w-md truncate">{entry.description}</TableCell>
                     <TableCell>{entry.serviceType.code}</TableCell>
                     <TableCell className="text-right">{formatHours(hours)}</TableCell>
-                    <TableCell className="text-right">
-                      {rate === null ? "—" : formatCurrency(rate)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {rate === null ? "—" : formatCurrency(Number((hours * rate).toFixed(2)))}
-                    </TableCell>
+                    {isAdmin && (
+                      <TableCell className="text-right">
+                        {rate === null ? "—" : formatCurrency(rate)}
+                      </TableCell>
+                    )}
+                    {isAdmin && (
+                      <TableCell className="text-right">
+                        {rate === null ? "—" : formatCurrency(Number((hours * rate).toFixed(2)))}
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}
@@ -284,7 +291,7 @@ export default async function InvoiceDetailPage({
         </Card>
       )}
 
-      {invoice.recurringCharges.length > 0 && (
+      {isAdmin && invoice.recurringCharges.length > 0 && (
         <Card>
           <div className="border-b px-4 py-3">
             <h2 className="font-medium">Recurring charges</h2>
@@ -318,7 +325,7 @@ export default async function InvoiceDetailPage({
         </Card>
       )}
 
-      {invoice.reimbursableExpenses.length > 0 && (
+      {isAdmin && invoice.reimbursableExpenses.length > 0 && (
         <Card>
           <div className="border-b px-4 py-3">
             <h2 className="font-medium">
@@ -370,12 +377,14 @@ export default async function InvoiceDetailPage({
           <span className="text-sm text-muted-foreground">
             {formatHours(Number(invoice.totalHours))} billable hours
           </span>
-          <div className="text-right">
-            <p className="text-sm text-muted-foreground">Total due</p>
-            <p className="text-2xl font-semibold">
-              {formatCurrency(Number(invoice.totalAmount))}
-            </p>
-          </div>
+          {isAdmin && (
+            <div className="text-right">
+              <p className="text-sm text-muted-foreground">Total due</p>
+              <p className="text-2xl font-semibold">
+                {formatCurrency(Number(invoice.totalAmount))}
+              </p>
+            </div>
+          )}
         </div>
       </Card>
 

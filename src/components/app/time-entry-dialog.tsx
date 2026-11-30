@@ -47,6 +47,7 @@ export function TimeEntryDialog({
   serviceTypes,
   staff,
   projects = [],
+  showRate = true,
   trigger,
   open: controlledOpen,
   onOpenChange,
@@ -59,6 +60,14 @@ export function TimeEntryDialog({
   staff?: { id: string; name: string }[];
   /** Projects already used, offered as suggestions for the chosen client. */
   projects?: { clientId: string; project: string }[];
+  /**
+   * Whether to show what the work is billed at.
+   *
+   * False for a scoped account: the rate is what the CLIENT pays, which is
+   * the commercial relationship rather than anything about their own work,
+   * and they are paid on different terms.
+   */
+  showRate?: boolean;
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -187,9 +196,11 @@ export function TimeEntryDialog({
               {selectedServiceType && (
                 <p className="text-xs text-muted-foreground">
                   {selectedServiceType.billingMinimumHours}hr minimum
-                  {selectedServiceType.rateOverride
-                    ? ` · billed at $${selectedServiceType.rateOverride}/hr`
-                    : " · billed at client's standard rate"}
+                  {!showRate
+                    ? ""
+                    : selectedServiceType.rateOverride
+                      ? ` · billed at $${selectedServiceType.rateOverride}/hr`
+                      : " · billed at client's standard rate"}
                 </p>
               )}
             </div>
@@ -263,21 +274,23 @@ export function TimeEntryDialog({
                 the usual entry needs neither, and putting them first would
                 suggest a rate has to be chosen every time. */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="rateOverride">Rate for this job ($/hr)</Label>
-                <Input
-                  id="rateOverride"
-                  type="number"
-                  step="0.01"
-                  placeholder="Usual rate"
-                  {...register("rateOverride", {
-                    setValueAs: (v) => (v === "" || v === null ? null : Number(v)),
-                  })}
-                />
-                {errors.rateOverride && (
-                  <p className="text-xs text-destructive">{errors.rateOverride.message}</p>
-                )}
-              </div>
+              {showRate && (
+                <div className="space-y-2">
+                  <Label htmlFor="rateOverride">Rate for this job ($/hr)</Label>
+                  <Input
+                    id="rateOverride"
+                    type="number"
+                    step="0.01"
+                    placeholder="Usual rate"
+                    {...register("rateOverride", {
+                      setValueAs: (v) => (v === "" || v === null ? null : Number(v)),
+                    })}
+                  />
+                  {errors.rateOverride && (
+                    <p className="text-xs text-destructive">{errors.rateOverride.message}</p>
+                  )}
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="travelMinutes">Travel (minutes, one way)</Label>
                 <Input

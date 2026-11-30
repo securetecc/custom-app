@@ -142,6 +142,7 @@ export default async function TimeEntriesPage({
             serviceTypes={serviceTypeOptions}
             staff={staff}
             projects={projectOptions}
+            showRate={canSeeCharges(appUser)}
             trigger={
               <Button>
                 <Plus className="mr-1 h-4 w-4" /> Log time
@@ -227,6 +228,7 @@ export default async function TimeEntriesPage({
                     entryId={entry.id}
                     clients={clientOptions}
                     serviceTypes={serviceTypeOptions}
+                    showRate={canSeeCharges(appUser)}
                     defaultValues={{
                       clientId: entry.clientId,
                       serviceTypeId: entry.serviceTypeId,

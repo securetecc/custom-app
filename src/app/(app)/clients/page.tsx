@@ -1,4 +1,5 @@
 import { canSeeCharges, clientScope } from "@/lib/auth/scope";
+
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireOrgContext } from "@/lib/auth";
@@ -58,6 +59,10 @@ export default async function ClientsPage({
       orderBy: { name: "asc" },
     }),
   );
+
+  // What a client is charged is not a scoped account's to read: they are paid
+  // on different terms, and the rate is the commercial relationship.
+  const showMoney = canSeeCharges(appUser);
 
   const query = (next: Record<string, string | null>) => {
     const q = new URLSearchParams();
@@ -154,7 +159,9 @@ export default async function ClientsPage({
                 </TableCell>
                 <TableCell>
                   {client.billingType}
-                  {client.billingRate ? ` · $${client.billingRate.toString()}/hr` : ""}
+                  {showMoney && client.billingRate
+                    ? ` · $${client.billingRate.toString()}/hr`
+                    : ""}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{client.billingCadence}</TableCell>
                 <TableCell>

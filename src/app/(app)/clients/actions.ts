@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdminContext } from "@/lib/auth";
 import { withRLS } from "@/lib/db/rls";
 import { clientFormSchema, type ClientFormValues } from "@/lib/validations/client";
 
@@ -14,6 +14,13 @@ function toDateOnly(value: string | null): Date | null {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
+/**
+ * Creating, changing and retiring a client are all an admin's.
+ *
+ * The detail page hands these a full form -- billing type, rate, the
+ * scheduled increase -- so anyone who could call them could set what a
+ * client is charged.
+ */
 export async function createClientRecord(input: ClientFormValues): Promise<ActionResult> {
   const parsed = clientFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -21,7 +28,7 @@ export async function createClientRecord(input: ClientFormValues): Promise<Actio
   }
   const data = parsed.data;
 
-  const { authUserId, appUser } = await requireOrgContext();
+  const { authUserId, appUser } = await requireAdminContext();
 
   try {
     await withRLS(authUserId, (tx) =>
@@ -70,7 +77,7 @@ export async function updateClientRecord(id: string, input: ClientFormValues): P
   }
   const data = parsed.data;
 
-  const { authUserId } = await requireOrgContext();
+  const { authUserId } = await requireAdminContext();
 
   try {
     await withRLS(authUserId, (tx) =>
@@ -114,7 +121,7 @@ export async function updateClientRecord(id: string, input: ClientFormValues): P
 }
 
 export async function setClientActiveStatus(id: string, activeStatus: boolean): Promise<ActionResult> {
-  const { authUserId } = await requireOrgContext();
+  const { authUserId } = await requireAdminContext();
 
   await withRLS(authUserId, (tx) =>
     tx.client.update({ where: { id }, data: { activeStatus } }),

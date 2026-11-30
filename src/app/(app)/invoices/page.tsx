@@ -109,6 +109,10 @@ export default async function InvoicesPage({
 
   const outstandingTotal = rows.reduce((s, r) => s + r.settlement.balance, 0);
 
+  // An invoice tells a scoped account that their work was billed. What it was
+  // billed FOR is the client's commercial relationship, not theirs.
+  const showMoney = canSeeCharges(appUser);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -116,7 +120,9 @@ export default async function InvoicesPage({
           <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
           <p className="text-muted-foreground">
             {outstanding
-              ? `${rows.length} outstanding · ${formatCurrency(outstandingTotal)} owed`
+              ? showMoney
+                ? `${rows.length} outstanding · ${formatCurrency(outstandingTotal)} owed`
+                : `${rows.length} outstanding`
               : `${rows.length} ${active === "All" ? "total" : active.toLowerCase()}`}
           </p>
         </div>
@@ -165,8 +171,10 @@ export default async function InvoicesPage({
                 <TableHead>Period</TableHead>
               )}
               {!outstanding && <TableHead className="text-right">Hours</TableHead>}
-              <TableHead className="text-right">Total</TableHead>
-              {outstanding && <TableHead className="text-right">Balance</TableHead>}
+              {showMoney && <TableHead className="text-right">Total</TableHead>}
+              {showMoney && outstanding && (
+                <TableHead className="text-right">Balance</TableHead>
+              )}
               <TableHead>Status</TableHead>
               <TableHead className="whitespace-nowrap">Sent</TableHead>
               {outstanding ? (
@@ -201,10 +209,12 @@ export default async function InvoicesPage({
                     {formatHours(Number(invoice.totalHours))}
                   </TableCell>
                 )}
-                <TableCell className="text-right">
-                  {formatCurrency(Number(invoice.totalAmount))}
-                </TableCell>
-                {outstanding && (
+                {showMoney && (
+                  <TableCell className="text-right">
+                    {formatCurrency(Number(invoice.totalAmount))}
+                  </TableCell>
+                )}
+                {showMoney && outstanding && (
                   <TableCell className="text-right font-medium tabular-nums">
                     {formatCurrency(settlement.balance)}
                   </TableCell>

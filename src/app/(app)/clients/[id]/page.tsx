@@ -1,6 +1,6 @@
 import { clientScope } from "@/lib/auth/scope";
 import { notFound } from "next/navigation";
-import { requireOrgContext } from "@/lib/auth";
+import { requireAdmin, requireOrgContext } from "@/lib/auth";
 import { ClientForm } from "@/components/app/client-form";
 import { RecurringChargeDialog } from "@/components/app/recurring-charge-dialog";
 import { DeleteRecurringChargeButton } from "@/components/app/delete-recurring-charge-button";
@@ -19,6 +19,12 @@ export default async function EditClientPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  // This page is an edit form for the client's commercial terms --
+  // billing type, rate, the January increase -- next to its recurring
+  // charges and their amounts. There is nothing on it a scoped account
+  // should either read or change, so the whole page is an admin's.
+  await requireAdmin();
+
   const { id } = await params;
   const {
     data: [client, pricingRows],
