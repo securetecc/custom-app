@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Poppins } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { RECOVERY_REDIRECT_SCRIPT } from "@/lib/auth/recovery-redirect";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -41,6 +42,12 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${poppins.variable} h-full antialiased`}
     >
+      <head>
+        {/* Runs before hydration: a recovery link that Supabase sent to the
+            bare origin is forwarded to the page that can handle it, before
+            any client exists to consume the fragment. */}
+        <script dangerouslySetInnerHTML={{ __html: RECOVERY_REDIRECT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider>
           {children}

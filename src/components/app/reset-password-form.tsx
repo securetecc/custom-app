@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { recoveryErrorMessage } from "@/lib/auth/recovery-redirect";
 
 const MIN_LENGTH = 8;
 const FIELD =
@@ -15,11 +16,17 @@ export function ResetPasswordForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [linkProblem, setLinkProblem] = useState<string | null>(null);
 
   // Supabase exchanges the URL fragment for a recovery session asynchronously.
   // Until that lands there's no session to update, so the form stays disabled
   // rather than failing with a confusing "Auth session missing".
   useEffect(() => {
+    // A refused link carries its reason in the fragment and establishes no
+    // session, so without this the form would sit on "Waiting for the reset
+    // link to be verified" for ever and never say why.
+    setLinkProblem(recoveryErrorMessage(window.location.hash));
+
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => setReady(!!data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
@@ -82,10 +89,19 @@ export function ResetPasswordForm() {
         <p className="text-sm text-[#ff8a8a]">Passwords don&apos;t match.</p>
       )}
       {error && <p role="alert" className="text-sm text-[#ff8a8a]">{error}</p>}
-      {!ready && (
-        <p className="text-sm text-[rgba(255,255,255,0.55)]">
-          Waiting for the reset link to be verified…
+      {linkProblem ? (
+        <p role="alert" className="text-sm text-[#ff8a8a]">
+          {linkProblem}{" "}
+          <a href="/login" className="underline">
+            Go to sign in
+          </a>
         </p>
+      ) : (
+        !ready && (
+          <p className="text-sm text-[rgba(255,255,255,0.55)]">
+            Waiting for the reset link to be verified…
+          </p>
+        )
       )}
 
       <button
