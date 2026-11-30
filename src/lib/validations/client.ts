@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const clientFormSchema = z.object({
+const baseClientSchema = z.object({
   name: z.string().min(1, "Company name is required"),
   shortName: z
     .string()
@@ -69,5 +69,27 @@ export const clientFormSchema = z.object({
   isInternal: z.boolean(),
   notes: z.string().optional().or(z.literal("")),
 });
+
+/**
+ * A scheduled rate needs both halves, or it does nothing.
+ *
+ * The rate only applies when BOTH a figure and a date are present, so either
+ * one alone is a silent no-op: the form saves, the page shows the value back,
+ * and nothing ever changes on the invoice. Two clients sat like that for
+ * months with a date and no rate, and were still billing the old figure in
+ * January while everyone else moved -- which nobody would have noticed until
+ * the money was wrong.
+ */
+const hasNumber = (v: number | undefined): boolean => v !== undefined && !Number.isNaN(v);
+
+export const clientFormSchema = baseClientSchema
+  .refine((v) => !(v.scheduledRateFrom !== null && !hasNumber(v.scheduledRate)), {
+    message: "Add the new rate, or clear the date — a date on its own never takes effect.",
+    path: ["scheduledRate"],
+  })
+  .refine((v) => !(hasNumber(v.scheduledRate) && v.scheduledRateFrom === null), {
+    message: "Add the date it starts, or clear the rate — a rate with no date never takes effect.",
+    path: ["scheduledRateFrom"],
+  });
 
 export type ClientFormValues = z.infer<typeof clientFormSchema>;
