@@ -1,4 +1,4 @@
-import { clientScope } from "@/lib/auth/scope";
+import { canSeeCharges, clientScope } from "@/lib/auth/scope";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireOrgContext } from "@/lib/auth";
@@ -31,7 +31,7 @@ export default async function ClientsPage({
     : "All";
   const showInactive = sp.status === "all";
 
-  const { data: clients } = await requireOrgContext((tx, appUser) =>
+  const { appUser, data: clients } = await requireOrgContext((tx, appUser) =>
     tx.client.findMany({
       where: {
         // Only the clients an admin has assigned to them. The list is
@@ -81,9 +81,13 @@ export default async function ClientsPage({
             {cadence !== "All" ? ` · billed ${cadence.toLowerCase()}` : ""}
           </p>
         </div>
-        <Button render={<Link href="/clients/new" />}>
-          <Plus className="mr-1 h-4 w-4" /> New client
-        </Button>
+        {/* The page behind this is admin-only, and a button that bounces
+            you to the dashboard is worse than no button. */}
+        {canSeeCharges(appUser) && (
+          <Button render={<Link href="/clients/new" />}>
+            <Plus className="mr-1 h-4 w-4" /> New client
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

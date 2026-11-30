@@ -1,4 +1,4 @@
-import { invoiceScope } from "@/lib/auth/scope";
+import { canSeeCharges, invoiceScope } from "@/lib/auth/scope";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireOrgContext } from "@/lib/auth";
@@ -40,7 +40,7 @@ export default async function InvoicesPage({
   const search = (q ?? "").trim();
   const outstanding = active === "Current";
 
-  const { data: invoices } = await requireOrgContext((tx, appUser) =>
+  const { appUser, data: invoices } = await requireOrgContext((tx, appUser) =>
     tx.invoice.findMany({
       where: {
         // Only the invoices their own work was billed on.
@@ -120,9 +120,11 @@ export default async function InvoicesPage({
               : `${rows.length} ${active === "All" ? "total" : active.toLowerCase()}`}
           </p>
         </div>
-        <Button render={<Link href="/invoices/new" />}>
-          <Plus className="mr-1 h-4 w-4" /> Generate invoice
-        </Button>
+        {canSeeCharges(appUser) && (
+          <Button render={<Link href="/invoices/new" />}>
+            <Plus className="mr-1 h-4 w-4" /> Generate invoice
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

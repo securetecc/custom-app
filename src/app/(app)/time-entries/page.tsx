@@ -123,9 +123,11 @@ export default async function TimeEntriesPage({
             target, and it becomes the original inline row from `sm` up. */}
         <div className="grid w-full grid-cols-2 gap-2 [&>*]:h-10 sm:flex sm:w-auto sm:flex-wrap sm:[&>*]:h-8">
           <VoiceLoggerDialog clients={clientOptions} serviceTypes={serviceTypeOptions} />
-          <Button variant="outline" render={<Link href="/time-entries/import" />}>
-            <Upload className="mr-1 h-4 w-4" /> Import CSV
-          </Button>
+          {canSeeCharges(appUser) && (
+            <Button variant="outline" render={<Link href="/time-entries/import" />}>
+              <Upload className="mr-1 h-4 w-4" /> Import CSV
+            </Button>
+          )}
           <AiTimeEntryDialog
             clients={clientOptions}
             serviceTypes={serviceTypeOptions}
