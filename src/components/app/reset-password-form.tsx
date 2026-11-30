@@ -18,20 +18,46 @@ export function ResetPasswordForm() {
   const [ready, setReady] = useState(false);
   const [linkProblem, setLinkProblem] = useState<string | null>(null);
 
-  // Supabase exchanges the URL fragment for a recovery session asynchronously.
-  // Until that lands there's no session to update, so the form stays disabled
-  // rather than failing with a confusing "Auth session missing".
+  // The recovery session is established HERE, from the fragment, rather than
+  // left to the client's own URL detection.
+  //
+  // Supabase's verify endpoint hands back an implicit-flow fragment -- an
+  // access token and a refresh token in the hash. createBrowserClient did not
+  // pick those up, so the form sat on "Waiting for the reset link to be
+  // verified" with a perfectly good token in the address bar and the button
+  // disabled for ever. Reading them and setting the session explicitly works
+  // whatever the client's flow type and detection settings happen to be.
   useEffect(() => {
     // A refused link carries its reason in the fragment and establishes no
-    // session, so without this the form would sit on "Waiting for the reset
-    // link to be verified" for ever and never say why.
-    setLinkProblem(recoveryErrorMessage(window.location.hash));
+    // session, so without this the form would wait on one that is not coming.
+    const problem = recoveryErrorMessage(window.location.hash);
+    setLinkProblem(problem);
+    if (problem) return;
 
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => setReady(!!data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
       setReady(!!session),
     );
+
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const accessToken = params.get("access_token");
+    const refreshToken = params.get("refresh_token");
+
+    if (accessToken && refreshToken) {
+      supabase.auth
+        .setSession({ access_token: accessToken, refresh_token: refreshToken })
+        .then(({ data, error }) => {
+          setReady(!!data.session);
+          if (error) setLinkProblem("This link could not be verified. Request a new one from the sign-in page.");
+          // The tokens have served their purpose; leaving them in the address
+          // bar puts them in history and in anything the person pastes.
+          window.history.replaceState(null, "", window.location.pathname);
+        });
+    } else {
+      // Already signed in, or the client consumed the fragment itself.
+      supabase.auth.getSession().then(({ data }) => setReady(!!data.session));
+    }
+
     return () => sub.subscription.unsubscribe();
   }, []);
 
