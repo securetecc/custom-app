@@ -54,12 +54,17 @@ export async function createTimeEntry(
         where: { id: data.clientId },
         select: { serviceArea: true, isInternal: true },
       });
+      // Waiving a minimum gives away revenue, so it is an admin's call and
+      // the flag from a technician's form is dropped rather than refused --
+      // their entry still saves, it just bills the minimum as before.
+      const minimumWaived = appUser.role === "admin" && data.minimumWaived === true;
       const { hours: durationHours } = billableHours({
         workedHours: data.durationHours,
         travelMinutes: data.travelMinutes,
         serviceTypeMinimumHours: Number(serviceType.billingMinimumHours),
         serviceArea: client.serviceArea,
         isOnSite: isOnSiteCode(serviceType.code),
+        waiveMinimum: minimumWaived,
       });
 
       await tx.timeEntry.create({
@@ -74,6 +79,7 @@ export async function createTimeEntry(
           billableStatus: client.isInternal ? "NonBillable" : data.billableStatus,
           rateOverride: data.rateOverride,
           travelMinutes: data.travelMinutes,
+          minimumWaived,
           project: data.project || null,
           loggedByUserId: appUser.id,
           // Defaults to whoever is logging it. RLS scopes the lookup, so a
@@ -116,12 +122,22 @@ export async function updateTimeEntry(id: string, input: TimeEntryFormValues): P
         where: { id: data.clientId },
         select: { serviceArea: true, isInternal: true },
       });
+      // An admin decides the waiver; anyone else keeps whatever the entry
+      // already had. Defaulting a technician's edit to false would quietly
+      // put the minimum back on an entry an admin had deliberately waived.
+      const existing = await tx.timeEntry.findUniqueOrThrow({
+        where: { id },
+        select: { minimumWaived: true },
+      });
+      const minimumWaived =
+        appUser.role === "admin" ? data.minimumWaived === true : existing.minimumWaived;
       const { hours: durationHours } = billableHours({
         workedHours: data.durationHours,
         travelMinutes: data.travelMinutes,
         serviceTypeMinimumHours: Number(serviceType.billingMinimumHours),
         serviceArea: client.serviceArea,
         isOnSite: isOnSiteCode(serviceType.code),
+        waiveMinimum: minimumWaived,
       });
 
       // RLS ("time_entries: staff can update unbilled, admin can update any")
@@ -138,6 +154,7 @@ export async function updateTimeEntry(id: string, input: TimeEntryFormValues): P
           billableStatus: client.isInternal ? "NonBillable" : data.billableStatus,
           rateOverride: data.rateOverride,
           travelMinutes: data.travelMinutes,
+          minimumWaived,
           // Absent (not null) means the caller never showed the field, so
           // leave whatever project the entry already had.
           ...(data.project === undefined ? {} : { project: data.project || null }),

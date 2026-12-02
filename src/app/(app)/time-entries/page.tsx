@@ -143,6 +143,7 @@ export default async function TimeEntriesPage({
             staff={staff}
             projects={projectOptions}
             showRate={canSeeCharges(appUser)}
+            canWaiveMinimum={!isRestricted(appUser)}
             trigger={
               <Button>
                 <Plus className="mr-1 h-4 w-4" /> Log time
@@ -201,7 +202,19 @@ export default async function TimeEntriesPage({
                 </TableCell>
                 <TableCell>{entry.client.name}</TableCell>
                 <TableCell className="font-mono text-xs">{entry.serviceType.code}</TableCell>
-                <TableCell>{entry.durationHours.toString()}</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {entry.durationHours.toString()}
+                  {/* Says why the hours sit under the service type's minimum,
+                      so it reads as a decision rather than a billing error. */}
+                  {entry.minimumWaived && (
+                    <span
+                      className="ml-1 text-xs text-muted-foreground"
+                      title="Billing minimum waived — billed as worked"
+                    >
+                      ·&nbsp;waived
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell className="max-w-xs truncate" title={entry.description}>
                   {entry.project && (
                     <Link
@@ -229,6 +242,7 @@ export default async function TimeEntriesPage({
                     clients={clientOptions}
                     serviceTypes={serviceTypeOptions}
                     showRate={canSeeCharges(appUser)}
+                    canWaiveMinimum={!isRestricted(appUser)}
                     defaultValues={{
                       clientId: entry.clientId,
                       serviceTypeId: entry.serviceTypeId,
@@ -239,6 +253,7 @@ export default async function TimeEntriesPage({
                       rateOverride:
                         entry.rateOverride === null ? null : Number(entry.rateOverride),
                       travelMinutes: entry.travelMinutes,
+                      minimumWaived: entry.minimumWaived,
                       performedByUserId: entry.performedByUser.id,
                       project: entry.project,
                     }}

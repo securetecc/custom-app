@@ -13,6 +13,13 @@ export const timeEntryFormSchema = z.object({
   /// One-way travel time in minutes, for on-site work. The billing rule
   /// (one way or return) comes from the client's service area, not from here.
   travelMinutes: z.number().int().min(0).max(600).nullable(),
+  /// Bill the hours exactly as entered, ignoring the billing minimum.
+  ///
+  /// Nullish for the same reason as performedByUserId: the voice logger, the
+  /// AI parser and the CSV import never send it, and a required field would
+  /// have made all three fail validation on something nobody there sees.
+  /// The server ignores it for anyone who is not an admin.
+  minimumWaived: z.boolean().nullish(),
   /// Who actually did the work. Defaults to the person logging it, and is
   /// editable because Tony logs entries for work someone else did. Empty
   /// means "whoever is logging this", resolved server-side -- the client is

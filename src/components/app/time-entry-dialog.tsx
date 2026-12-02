@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -48,6 +49,7 @@ export function TimeEntryDialog({
   staff,
   projects = [],
   showRate = true,
+  canWaiveMinimum = false,
   trigger,
   open: controlledOpen,
   onOpenChange,
@@ -68,6 +70,13 @@ export function TimeEntryDialog({
    * and they are paid on different terms.
    */
   showRate?: boolean;
+  /**
+   * Whether to offer waiving the billing minimum on this entry.
+   *
+   * Admins only. Waiving it is giving away revenue, so the server drops the
+   * flag from anyone else regardless of what the form sends.
+   */
+  canWaiveMinimum?: boolean;
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -95,6 +104,7 @@ export function TimeEntryDialog({
       billableStatus: "Billable",
       rateOverride: null,
       travelMinutes: null,
+      minimumWaived: false,
       performedByUserId: null,
       project: null,
       ...defaultValues,
@@ -121,6 +131,7 @@ export function TimeEntryDialog({
   const clientId = watch("clientId");
   const serviceTypeId = watch("serviceTypeId");
   const billableStatus = watch("billableStatus");
+  const minimumWaived = watch("minimumWaived") === true;
   const performedByUserId = watch("performedByUserId");
   const selectedServiceType = serviceTypes.find((st) => st.id === serviceTypeId);
   const selectedClient = clients.find((c) => c.id === clientId);
@@ -195,7 +206,9 @@ export function TimeEntryDialog({
               )}
               {selectedServiceType && (
                 <p className="text-xs text-muted-foreground">
-                  {selectedServiceType.billingMinimumHours}hr minimum
+                  {minimumWaived
+                    ? "minimum waived"
+                    : `${selectedServiceType.billingMinimumHours}hr minimum`}
                   {!showRate
                     ? ""
                     : selectedServiceType.rateOverride
@@ -241,6 +254,21 @@ export function TimeEntryDialog({
                 </Select>
               </div>
             </div>
+
+            {canWaiveMinimum && (
+              <label className="flex cursor-pointer items-start gap-2 rounded-md border p-3">
+                <Checkbox
+                  checked={minimumWaived}
+                  onCheckedChange={(v) => setValue("minimumWaived", v === true)}
+                />
+                <span className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">Bill the hours as entered</span>
+                  <br />
+                  Waives the billing minimum for this entry, including the on-site minimum.
+                  Travel is still billed — the drive happened either way.
+                </span>
+              </label>
+            )}
 
             {staff && staff.length > 1 && (
               <div className="space-y-2">

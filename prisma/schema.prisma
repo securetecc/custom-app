@@ -531,6 +531,20 @@ model TimeEntry {
   /// durationHours so the invoice can show the work and the travel honestly,
   /// and so changing the travel rule never rewrites recorded work.
   travelMinutes     Int?
+  /// Whether the billing minimum was deliberately waived for this entry, so
+  /// the hours bill exactly as worked.
+  ///
+  /// The minimum is still the right default -- an on-site visit costs a drive
+  /// whether it takes ten minutes or an hour -- but Tony has to be able to
+  /// bill half an hour when he says half an hour, for the courtesy call or
+  /// the five-minute fix he does not want to charge a full hour for.
+  ///
+  /// A recorded flag rather than just letting the hours through: an entry
+  /// showing 0.5 against a one-hour minimum needs to say the minimum was
+  /// waived on purpose, or it reads as a billing error on every later audit.
+  /// Admins only -- waiving a minimum is giving away revenue, which is not a
+  /// technician's call to make.
+  minimumWaived     Boolean         @default(false)
   /// Optional project within the client ("CMMC Level 1", "M365 migration"),
   /// so work for one client can be split without inventing extra clients.
   project           String?

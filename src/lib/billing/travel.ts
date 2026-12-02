@@ -32,7 +32,8 @@ export const SERVICE_AREA_LABELS: Record<ServiceArea, string> = {
  * the service type already imposes.
  *
  * The larger of the two minimums wins: a service type that already demands
- * two hours is not softened by an in-area visit.
+ * two hours is not softened by an in-area visit -- unless waiveMinimum says
+ * this entry bills exactly what was worked.
  */
 export function billableHours(args: {
   workedHours: number;
@@ -41,11 +42,20 @@ export function billableHours(args: {
   serviceArea: ServiceArea;
   /** Only on-site work bills travel; remote and phone work has none. */
   isOnSite: boolean;
+  /**
+   * Bill the hours exactly as worked, ignoring both minimums.
+   *
+   * For the courtesy half hour or the five-minute fix nobody wants to charge
+   * a full hour for. Travel is unaffected: the drive happened either way.
+   */
+  waiveMinimum?: boolean;
 }): { hours: number; travelHours: number; minimumApplied: number } {
   const rule = TRAVEL_RULES[args.serviceArea];
-  const minimum = args.isOnSite
-    ? Math.max(args.serviceTypeMinimumHours, rule.minimumHours)
-    : args.serviceTypeMinimumHours;
+  const minimum = args.waiveMinimum
+    ? 0
+    : args.isOnSite
+      ? Math.max(args.serviceTypeMinimumHours, rule.minimumHours)
+      : args.serviceTypeMinimumHours;
 
   const work = Math.max(args.workedHours, minimum);
   const travelHours =
