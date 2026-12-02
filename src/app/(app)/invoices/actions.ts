@@ -195,6 +195,9 @@ type RecurringChargeRow = {
   description: string;
   amount: unknown; // Prisma.Decimal, kept opaque here -- always Number()'d before use
   billingFrequency: BillingFrequency;
+  /// Null for the older charges, which predate the field and bill from
+  /// whenever they are first invoiced.
+  startDate: Date | null;
 };
 
 /**
@@ -228,7 +231,20 @@ async function expandRecurringOccurrences(
 
   const occurrences = charges.flatMap((charge) => {
     const periods = charge.billingFrequency === "Monthly" ? months : januaries;
-    return periods.map((p) => ({ charge, occStart: p.monthStart, occEnd: p.monthEnd }));
+    return (
+      periods
+        // A charge is not billable for a month that ended before it started.
+        // "Started" read as documentation until now: County Pipeline's DMARC
+        // was backdated to 1 November, and a catch-up invoice covering
+        // September to November would have offered it three times.
+        //
+        // Compared against the month END, so a charge that starts mid-month
+        // still bills the month it started in -- the service was delivered
+        // in that month, and an MSP line that skips its own first month
+        // would have to be added back by hand every time.
+        .filter((p) => !charge.startDate || p.monthEnd >= charge.startDate)
+        .map((p) => ({ charge, occStart: p.monthStart, occEnd: p.monthEnd }))
+    );
   });
   if (occurrences.length === 0) return { applicable: [], blocked: [] };
 
