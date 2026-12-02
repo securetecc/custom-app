@@ -132,8 +132,13 @@ export function InvoiceGenerationFlow({ clients }: { clients: ClientOption[] }) 
       data.recurringCharges.length === 0 &&
       data.reimbursableExpenses.length === 0
     ) {
-      toast.error("Nothing unbilled for that client and period.");
-      return;
+      // Unless something was held back: "nothing unbilled" would be a lie
+      // when there IS a charge for this month sitting on another invoice.
+      // Go through to the review screen so it can say which one.
+      if (data.blockedRecurringCharges.length === 0) {
+        toast.error("Nothing unbilled for that client and period.");
+        return;
+      }
     }
 
     setCandidates(data);
@@ -408,7 +413,9 @@ export function InvoiceGenerationFlow({ clients }: { clients: ClientOption[] }) 
         </Card>
       )}
 
-      {candidates && candidates.recurringCharges.length > 0 && (
+      {candidates &&
+        (candidates.recurringCharges.length > 0 ||
+          candidates.blockedRecurringCharges.length > 0) && (
         <Card>
           <div className="border-b px-4 py-3">
             <h2 className="font-medium">Recurring charges</h2>
@@ -439,6 +446,31 @@ export function InvoiceGenerationFlow({ clients }: { clients: ClientOption[] }) 
                     {charge.billingFrequency === "Annual" ? "Annual (January)" : "Monthly"}
                   </TableCell>
                   <TableCell className="text-right">{formatCurrency(charge.amount)}</TableCell>
+                </TableRow>
+              ))}
+              {/* Held elsewhere, so not selectable -- but said out loud. A
+                  charge that is simply absent reads as a charge nobody set
+                  up, which is what sent Tony looking at G4's record instead
+                  of at the stale draft actually holding the month. */}
+              {candidates.blockedRecurringCharges.map((charge) => (
+                <TableRow key={charge.id} className="text-muted-foreground">
+                  <TableCell />
+                  <TableCell>
+                    <span className="line-through">{charge.description}</span>
+                    <p className="mt-0.5 text-xs">
+                      {charge.occurrenceLabel} already on{" "}
+                      <span className="font-medium">{charge.heldBy}</span>
+                      {charge.heldByStatus === "Draft"
+                        ? " — still a draft. Void or delete it to bill this month here."
+                        : "."}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    {charge.billingFrequency === "Annual" ? "Annual (January)" : "Monthly"}
+                  </TableCell>
+                  <TableCell className="text-right line-through">
+                    {formatCurrency(charge.amount)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

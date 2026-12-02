@@ -61,6 +61,28 @@ export type RecurringCandidate = {
   billingFrequency: "Monthly" | "Annual";
 };
 
+/**
+ * A recurring charge that WOULD have been billed for this period but is
+ * already held by another live invoice.
+ *
+ * Carried through to the review screen rather than simply left out. A charge
+ * that silently vanishes looks like a charge that was never set up: the
+ * G4 Group's $500 monthly monitoring went missing from a November invoice
+ * because an abandoned draft covering 1-12 November had reserved the month
+ * three weeks earlier, and nothing on the screen said so.
+ */
+export type BlockedRecurringCandidate = {
+  id: string;
+  description: string;
+  amount: number;
+  billingFrequency: "Monthly" | "Annual";
+  /** The month this occurrence covers, which is not the invoice's period. */
+  occurrenceLabel: string;
+  /** The invoice already holding it, and whether it is only a draft. */
+  heldBy: string;
+  heldByStatus: string;
+};
+
 export type ReimbursableCandidate = {
   id: string;
   date: string;
@@ -77,6 +99,8 @@ export type BillingCandidates = {
   periodEnd: string;
   timeEntries: BillingCandidate[];
   recurringCharges: RecurringCandidate[];
+  /** Shown as an explanation, not as something selectable. */
+  blockedRecurringCharges: BlockedRecurringCandidate[];
   reimbursableExpenses: ReimbursableCandidate[];
   /** Entries whose rate can't be resolved -- generation will refuse these. Hourly clients only. */
   unratedEntryIds: string[];
@@ -180,14 +204,23 @@ type RecurringChargeRow = {
  * Shared by loadBillingCandidates (read-only preview) and generateInvoice
  * (which re-runs this from scratch server-side rather than trusting the
  * client's selection -- same principle as time-entry rate resolution).
+ *
+ * Returns the excluded ones too. A draft counts as billed -- it has to, or
+ * two drafts could each claim the same month and double-bill it on
+ * finalisation -- but that means an abandoned draft quietly withholds a
+ * charge from the real invoice. The exclusion is kept; only its silence is
+ * fixed, by handing the reason back for the review screen to show.
  */
 async function expandRecurringOccurrences(
   tx: TxClient,
   charges: RecurringChargeRow[],
   periodStart: Date,
   periodEnd: Date,
-): Promise<(RecurringCandidate & { occurrencePeriodStart: Date; occurrencePeriodEnd: Date })[]> {
-  if (charges.length === 0) return [];
+): Promise<{
+  applicable: (RecurringCandidate & { occurrencePeriodStart: Date; occurrencePeriodEnd: Date })[];
+  blocked: BlockedRecurringCandidate[];
+}> {
+  if (charges.length === 0) return { applicable: [], blocked: [] };
 
   const months = monthsInRange(periodStart, periodEnd);
   const januaries = januaryOccurrencesInRange(periodStart, periodEnd);
@@ -197,24 +230,51 @@ async function expandRecurringOccurrences(
     const periods = charge.billingFrequency === "Monthly" ? months : januaries;
     return periods.map((p) => ({ charge, occStart: p.monthStart, occEnd: p.monthEnd }));
   });
-  if (occurrences.length === 0) return [];
+  if (occurrences.length === 0) return { applicable: [], blocked: [] };
 
   const alreadyBilled = await tx.invoiceRecurringCharge.findMany({
     where: {
       recurringChargeId: { in: charges.map((c) => c.id) },
       invoice: { voidedAt: null },
     },
-    select: { recurringChargeId: true, periodStart: true, periodEnd: true },
+    select: {
+      recurringChargeId: true,
+      periodStart: true,
+      periodEnd: true,
+      invoice: { select: { invoiceNumber: true, status: true } },
+    },
   });
   const billedKey = (id: string, start: Date, end: Date) =>
     `${id}:${toIsoDate(start)}:${toIsoDate(end)}`;
-  const billedSet = new Set(
-    alreadyBilled.map((r) => billedKey(r.recurringChargeId, r.periodStart, r.periodEnd)),
+  const billedBy = new Map(
+    alreadyBilled.map((r) => [
+      billedKey(r.recurringChargeId, r.periodStart, r.periodEnd),
+      r.invoice,
+    ]),
   );
 
-  return occurrences
-    .filter((o) => !billedSet.has(billedKey(o.charge.id, o.occStart, o.occEnd)))
-    .map((o) => ({
+  const applicable: (RecurringCandidate & {
+    occurrencePeriodStart: Date;
+    occurrencePeriodEnd: Date;
+  })[] = [];
+  const blocked: BlockedRecurringCandidate[] = [];
+
+  for (const o of occurrences) {
+    const key = billedKey(o.charge.id, o.occStart, o.occEnd);
+    const holder = billedBy.get(key);
+    if (holder) {
+      blocked.push({
+        id: `${o.charge.id}:${toIsoDate(o.occStart)}`,
+        description: o.charge.description,
+        amount: Number(o.charge.amount),
+        billingFrequency: o.charge.billingFrequency,
+        occurrenceLabel: monthLabel(o.occStart),
+        heldBy: holder.invoiceNumber,
+        heldByStatus: holder.status,
+      });
+      continue;
+    }
+    applicable.push({
       id: `${o.charge.id}:${toIsoDate(o.occStart)}`,
       recurringChargeId: o.charge.id,
       description: spansMultipleMonths
@@ -224,7 +284,10 @@ async function expandRecurringOccurrences(
       billingFrequency: o.charge.billingFrequency,
       occurrencePeriodStart: o.occStart,
       occurrencePeriodEnd: o.occEnd,
-    }));
+    });
+  }
+
+  return { applicable, blocked };
 }
 
 /**
@@ -312,7 +375,12 @@ export async function loadBillingCandidates(
         };
       });
 
-      const applicable = await expandRecurringOccurrences(tx, recurringCharges, periodStart, periodEnd);
+      const { applicable, blocked } = await expandRecurringOccurrences(
+        tx,
+        recurringCharges,
+        periodStart,
+        periodEnd,
+      );
 
       return {
         clientName: client.name,
@@ -324,6 +392,7 @@ export async function loadBillingCandidates(
         recurringCharges: applicable.map(
           ({ occurrencePeriodStart: _s, occurrencePeriodEnd: _e, ...rest }) => rest,
         ),
+        blockedRecurringCharges: blocked,
         reimbursableExpenses: reimbursableExpenses.map((e) => ({
           id: e.id,
           date: e.date.toISOString().slice(0, 10),
@@ -428,7 +497,7 @@ export async function generateInvoice(
       const allActiveCharges = await tx.recurringCharge.findMany({
         where: { clientId, activeStatus: true },
       });
-      const occurrences = await expandRecurringOccurrences(
+      const { applicable: occurrences } = await expandRecurringOccurrences(
         tx,
         allActiveCharges,
         periodStart,
